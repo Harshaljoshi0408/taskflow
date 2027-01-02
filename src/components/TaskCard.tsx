@@ -1,5 +1,6 @@
 
 import type { Task } from "../types";
+import { Link } from "react-router-dom";
 
 type TaskCardProps = {
   task: Task;
@@ -22,6 +23,8 @@ export default function TaskCard({
         />
         <span>{task.title}</span>
       </label>
+
+      <Link to={`/tasks/${task.id}`}>View Details</Link>
 
       <button
         type="button"

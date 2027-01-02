@@ -1,14 +1,67 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Header from "../../components/Header";
 import AddTaskForm from "../../components/AddTaskForm";
 import TaskList from "../../components/TaskList";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import type { Filter, Task } from "../../types";
+import api from "../../services/api";
+
+type ApiTodo = {
+  id: number;
+  todo: string;
+  completed: boolean;
+};
+
+type TodosResponse = {
+  todos: ApiTodo[];
+};
 
 export default function TaskBoard() {
   const [tasks, setTasks] = useLocalStorage<Task[]>("tasks", []);
   const [filter, setFilter] = useState<Filter>("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchTasks() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await api.get<TodosResponse>("/todos?limit=10");
+
+        if (cancelled) return;
+
+        const apiTasks: Task[] = response.data.todos.map((todo) => ({
+          id: `api-${todo.id}`,
+          title: todo.todo,
+          done: todo.completed,
+        }));
+
+        setTasks((currentTasks) => {
+          const localTasks = currentTasks.filter(
+            (task) => !task.id.startsWith("api-")
+          );
+          return [...apiTasks, ...localTasks];
+        });
+      } catch {
+        if (!cancelled) {
+          setError("Tasks could not be loaded. Please try again.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    fetchTasks();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [setTasks]);
 
   function addTask(title: string) {
     const newTask: Task = {
@@ -73,11 +126,17 @@ export default function TaskBoard() {
           </button>
         </div>
 
-        <TaskList
-          tasks={filteredTasks}
-          onToggle={toggleTask}
-          onDelete={deleteTask}
-        />
+        {loading ? (
+          <p>Loading tasks...</p>
+        ) : error ? (
+          <p role="alert">{error}</p>
+        ) : (
+          <TaskList
+            tasks={filteredTasks}
+            onToggle={toggleTask}
+            onDelete={deleteTask}
+          />
+        )}
       </section>
 
       <footer className="app-footer">
